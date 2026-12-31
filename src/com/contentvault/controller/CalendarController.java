@@ -100,15 +100,12 @@ public class CalendarController extends Controller {
     public void update(CalendarEntry entry, Consumer<CalendarEntry> edit) {
         requireEditor();
         CalendarEntry before = new CalendarEntry(entry);
-        try {
+        inTransaction(() -> {
             edit.accept(entry);
             check(entry);
             entry.touch();
             app.getPlanningDao().update(entry);
-        } catch (RuntimeException problem) {
-            entry.copyStateFrom(before);
-            throw problem;
-        }
+        }, () -> entry.copyStateFrom(before));
         model().fireChanged();
     }
 

@@ -41,9 +41,13 @@ public class WorkspaceController extends Controller {
     public void rename(String name) {
         requireOwner();
         Workspace workspace = model().getWorkspace();
-        workspace.setName(checkName(name));
-        workspace.touch();
-        app.getUserDao().renameWorkspace(workspace);
+        String clean = checkName(name);
+        String before = workspace.getName();
+        inTransaction(() -> {
+            workspace.setName(clean);
+            workspace.touch();
+            app.getUserDao().renameWorkspace(workspace);
+        }, () -> workspace.setName(before));
         model().fireChanged();
     }
 

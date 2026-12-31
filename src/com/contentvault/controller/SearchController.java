@@ -1,11 +1,18 @@
 package com.contentvault.controller;
 
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.contentvault.algorithm.BinarySearch;
 import com.contentvault.algorithm.LinearSearch;
@@ -83,8 +90,44 @@ public class SearchController extends Controller {
     public record Report(List<Result> results, String method, int checked, long nanoseconds) {
     }
 
+    /** Everything that makes up one search. An empty set of kinds means all of them. */
+    public record Query(String text, Mode mode, Set<Kind> kinds, boolean withArchived) {
+
+        /** One line of text, for saved searches. */
+        public String toText() {
+            return "mode=" + mode + "&kinds=" + kinds.stream().map(Kind::name).collect(Collectors.joining(","))
+                    + "&archived=" + withArchived + "&text=" + URLEncoder.encode(text.trim(), StandardCharsets.UTF_8);
+        }
+
+        /** Reads what {@link #toText()} wrote. Parts that are missing or unknown keep their normal value. */
+        public static Query fromText(String saved) {
+            Map<String, String> parts = new HashMap<>();
+            for (String part : saved.split("&")) {
+                String[] pair = part.split("=", 2);
+                parts.put(pair[0], pair.length == 2 ? URLDecoder.decode(pair[1], StandardCharsets.UTF_8) : "");
+            }
+            Set<Kind> kinds = EnumSet.noneOf(Kind.class);
+            for (Kind kind : Kind.values()) {
+                if (List.of(parts.getOrDefault("kinds", "").split(",")).contains(kind.name())) {
+                    kinds.add(kind);
+                }
+            }
+            Mode mode = Mode.EVERYTHING;
+            for (Mode option : Mode.values()) {
+                if (option.name().equals(parts.get("mode"))) {
+                    mode = option;
+                }
+            }
+            return new Query(parts.getOrDefault("text", ""), mode, kinds, Boolean.parseBoolean(parts.get("archived")));
+        }
+    }
+
     SearchController(AppContext app) {
         super(app);
+    }
+
+    public Report search(Query query) {
+        return search(query.text(), query.mode(), query.kinds(), query.withArchived());
     }
 
     /** Runs a search. An empty set of kinds means all of them. */

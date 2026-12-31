@@ -14,6 +14,7 @@ import com.contentvault.model.Attachment;
 import com.contentvault.model.Idea;
 import com.contentvault.model.Resource;
 import com.contentvault.model.ResourceType;
+import com.contentvault.model.VaultItem;
 import com.contentvault.util.ValidationException;
 
 /** Manages the content library: written pieces, files and links. */
@@ -110,6 +111,7 @@ public class LibraryController extends Controller {
     /** Swaps the file but keeps the title, tags and links. */
     public void replaceFile(Resource resource, Attachment replacement) throws IOException {
         Attachment previous = resource.getFile();
+        VaultItem before = resource.snapshot();
         try {
             requireEditor();
             inTransaction(() -> {
@@ -121,9 +123,8 @@ public class LibraryController extends Controller {
                 resource.touch();
                 save(resource);
                 log(resource, "updated", "Replaced the file with " + replacement.getFileName());
-            });
+            }, () -> resource.restoreFrom(before));
         } catch (RuntimeException problem) {
-            resource.setFile(previous);
             app.getFiles().delete(replacement);
             throw problem;
         }

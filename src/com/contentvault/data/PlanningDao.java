@@ -2,6 +2,7 @@ package com.contentvault.data;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.IntFunction;
 
@@ -92,9 +93,8 @@ public class PlanningDao {
     }
 
     /** Moves an entry's time forward when the same kind of edit continues. */
-    public void updateActivityTime(ActivityLog log) {
-        database.updateById("activity_logs", new String[] {"entity_title", "updated_at"}, log.getId(),
-                log.getEntityTitle(), log.getUpdatedAt());
+    public void continueActivity(ActivityLog log, String title, LocalDateTime time) {
+        database.updateById("activity_logs", new String[] {"entity_title", "updated_at"}, log.getId(), title, time);
     }
 
     public List<SavedView> findSavedViews(int workspaceId, int userId) {

@@ -117,8 +117,8 @@ public class IdeaDao {
     }
 
     /** Saves only the board position, for reordering inside a column. */
-    public void updatePosition(Idea idea) {
-        database.update("UPDATE ideas SET position = ? WHERE id = ?", idea.getPosition(), idea.getId());
+    public void updatePosition(Idea idea, double position) {
+        database.update("UPDATE ideas SET position = ? WHERE id = ?", position, idea.getId());
     }
 
     public void delete(Idea idea) {

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- A keyhole that doubles as a light bulb: ideas, kept safe. -->
+  <rect width="24" height="24" rx="6" fill="#0B6E7F"/>
+  <path fill="#FFFFFF" d="M12 4.6a5.1 5.1 0 0 0-2.75 9.4l-.62 2.35a.7.7 0 0 0 .68.88h5.38a.7.7 0 0 0 .68-.88L14.75 14A5.1 5.1 0 0 0 12 4.6Z"/>
+  <rect x="9.6" y="18.3" width="4.8" height="1.5" rx=".75" fill="#7FD0DD"/>
+</svg>

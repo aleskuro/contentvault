@@ -25,11 +25,20 @@ The parts of the original brief that only apply to web applications, such as API
 | --- | --- | --- |
 | 1. Foundation | Project, database schema, data access, accounts and workspaces | Done |
 | 2. Business rules | Ideas, organization, library, research, calendar, search, dashboard, trash and export controllers, with tests | Done |
-| 3. Shell | Theme, sign-in window, main window, sidebar, navigation, shortcuts, notifications | In progress |
-| 4. Ideas | Quick capture, inbox, all five idea views, filters, bulk actions, idea workspace | Planned |
-| 5. Organization | Categories, tags, pillars, topics, collections, campaigns | Planned |
-| 6. Library and research | Files, previews, links to ideas in both directions | Planned |
-| 7. Overview | Home, dashboard, calendar, global search | Planned |
-| 8. Finish | Archive, trash, settings, export, full test pass, documentation | Planned |
+| 3. Shell | Theme, sign-in window, main window, sidebar, navigation, shortcuts, notifications | Done |
+| 4. Ideas | Quick capture, inbox, all five idea views, filters, bulk actions, idea workspace | Done |
+| 5. Organization | Categories, tags, pillars, topics, collections, campaigns | Done |
+| 6. Library and research | Files, previews, links to ideas in both directions | Done |
+| 7. Overview | Home, dashboard, calendar, global search | Done |
+| 8. Finish | Archive, trash, settings, export, full test pass, documentation | Done |
 
 A phase is finished when its features work against the real database and its tests pass.
+
+All phases are done. The full suite of 198 tests covers the rules, storage, failed saves, and the main window operated with simulated mouse and keyboard input.
+
+## Possible next steps
+
+- Previews for PDF, video and audio inside the program
+- A way to import a JSON export
+- An upgrade step for the database, needed as soon as the schema changes
+- A faster duplicate check for very large vaults

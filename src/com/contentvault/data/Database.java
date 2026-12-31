@@ -30,22 +30,55 @@ public class Database implements AutoCloseable {
 
     private static final int SCHEMA_VERSION = 1;
 
+    private final FolderLock lock;
     private final Connection connection;
     /** How many inTransaction calls are open. Only the outermost one commits. */
     private int transactionDepth;
+    private final List<Runnable> afterCommit = new ArrayList<>();
 
     public Database(Path file) {
+        lock = lock(file);
+        connection = connect(file);
         try {
-            Files.createDirectories(file.toAbsolutePath().getParent());
-            SQLiteConfig config = new SQLiteConfig();
-            config.enforceForeignKeys(true);
-            config.setJournalMode(SQLiteConfig.JournalMode.WAL);
-            config.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
-            config.setBusyTimeout(5000);
-            connection = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath(), config.toProperties());
             createTables();
-        } catch (SQLException | IOException problem) {
-            throw new DataAccessException("The data file could not be opened: " + file, problem);
+        } catch (RuntimeException | IOException problem) {
+            close();
+            throw problem instanceof IOException ? new DataAccessException(problem.getMessage(), problem) : cannotOpen(file, problem);
+        }
+    }
+
+    private Connection connect(Path file) {
+        SQLiteConfig config = new SQLiteConfig();
+        config.enforceForeignKeys(true);
+        config.setJournalMode(SQLiteConfig.JournalMode.WAL);
+        config.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
+        config.setBusyTimeout(5000);
+        try {
+            return DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath(), config.toProperties());
+        } catch (SQLException problem) {
+            release();
+            throw cannotOpen(file, problem);
+        }
+    }
+
+    private static DataAccessException cannotOpen(Path file, Exception problem) {
+        return new DataAccessException("The data file is damaged or cannot be read: " + file, problem);
+    }
+
+    private static FolderLock lock(Path file) {
+        try {
+            Path folder = Files.createDirectories(file.toAbsolutePath().getParent());
+            return new FolderLock(folder.resolve("vault.lock"));
+        } catch (IOException problem) {
+            throw new DataAccessException(problem.getMessage(), problem);
+        }
+    }
+
+    private void release() {
+        try {
+            lock.close();
+        } catch (IOException problem) {
+            throw new DataAccessException("The data folder could not be released", problem);
         }
     }
 
@@ -167,7 +200,8 @@ public class Database implements AutoCloseable {
             try {
                 work.run();
                 connection.commit();
-            } catch (RuntimeException problem) {
+            } catch (RuntimeException | SQLException problem) {
+                afterCommit.clear();
                 connection.rollback();
                 throw problem;
             } finally {
@@ -177,6 +211,21 @@ public class Database implements AutoCloseable {
         } catch (SQLException problem) {
             throw new DataAccessException("Your change could not be saved", problem);
         }
+        List<Runnable> actions = List.copyOf(afterCommit);
+        afterCommit.clear();
+        actions.forEach(Runnable::run);
+    }
+
+    /**
+     * Runs something once the open transaction is saved, or right away when
+     * there is none. It never runs if saving fails.
+     */
+    public void afterCommit(Runnable action) {
+        if (transactionDepth == 0) {
+            action.run();
+        } else {
+            afterCommit.add(action);
+        }
     }
 
     @Override
@@ -185,6 +234,8 @@ public class Database implements AutoCloseable {
             connection.close();
         } catch (SQLException problem) {
             throw new DataAccessException("The data file could not be closed", problem);
+        } finally {
+            release();
         }
     }
 }

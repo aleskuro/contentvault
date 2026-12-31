@@ -1,9 +1,11 @@
 package com.contentvault.controller;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import com.contentvault.model.Campaign;
 import com.contentvault.model.Category;
@@ -50,15 +52,12 @@ public class OrganizationController extends Controller {
     public <T extends Label> void update(T label, Consumer<T> edit) {
         requireEditor();
         Label before = label.copy();
-        try {
+        inTransaction(() -> {
             edit.accept(label);
             check(label);
             label.touch();
             app.getLabelDao().update(label);
-        } catch (RuntimeException problem) {
-            label.copyStateFrom(before);
-            throw problem;
-        }
+        }, () -> label.copyStateFrom(before));
         sort(label);
         model().fireChanged();
     }
@@ -149,12 +148,18 @@ public class OrganizationController extends Controller {
         if (target < 0 || target >= categories.size()) {
             return;
         }
-        categories.remove(category);
-        categories.add(target, category);
+        List<Category> before = List.copyOf(categories);
         inTransaction(() -> {
+            categories.remove(category);
+            categories.add(target, category);
             for (int i = 0; i < categories.size(); i++) {
                 categories.get(i).setPosition(i);
                 app.getLabelDao().update(categories.get(i));
+            }
+        }, () -> {
+            for (int i = 0; i < before.size(); i++) {
+                categories.set(i, before.get(i));
+                before.get(i).setPosition(i);
             }
         });
         model().fireChanged();
@@ -163,52 +168,71 @@ public class OrganizationController extends Controller {
     // Collections and campaigns
 
     public void addToCollection(ContentCollection collection, List<? extends VaultItem> items) {
-        requireEditor();
-        List<String> added = new ArrayList<>();
-        for (VaultItem item : items) {
-            boolean isNew = item instanceof Idea idea
-                    ? !collection.getIdeas().contains(idea) && collection.getIdeas().add(idea)
-                    : item instanceof Resource resource && !collection.getResources().contains(resource) && collection.getResources().add(resource);
-            if (isNew) {
-                added.add("Added \"" + item.getTitle() + "\"");
+        changeContents(collection, () -> {
+            List<String> added = new ArrayList<>();
+            for (VaultItem item : items) {
+                boolean isNew = item instanceof Idea idea
+                        ? !collection.getIdeas().contains(idea) && collection.getIdeas().add(idea)
+                        : item instanceof Resource resource && !collection.getResources().contains(resource) && collection.getResources().add(resource);
+                if (isNew) {
+                    added.add("Added \"" + item.getTitle() + "\"");
+                }
             }
-        }
-        saveItems(collection, added);
+            return added;
+        });
     }
 
     public void removeFromCollection(ContentCollection collection, List<? extends VaultItem> items) {
-        requireEditor();
-        List<String> removed = new ArrayList<>();
-        for (VaultItem item : items) {
-            if (collection.getIdeas().remove(item) || collection.getResources().remove(item)) {
-                removed.add("Removed \"" + item.getTitle() + "\"");
+        changeContents(collection, () -> {
+            List<String> removed = new ArrayList<>();
+            for (VaultItem item : items) {
+                if (collection.getIdeas().remove(item) || collection.getResources().remove(item)) {
+                    removed.add("Removed \"" + item.getTitle() + "\"");
+                }
             }
-        }
-        saveItems(collection, removed);
-    }
-
-    private void saveItems(ContentCollection collection, List<String> changes) {
-        if (changes.isEmpty()) {
-            return;
-        }
-        collection.touch();
-        inTransaction(() -> {
-            app.getLabelDao().update(collection);
-            app.getLabelDao().saveCollectionItems(collection);
-            log(collection, "updated", String.join("\n", changes));
+            return removed;
         });
-        model().fireChanged();
     }
 
     /** Moves an item one place up (-1) or down (+1) among the items people can see. */
     public void moveInCollection(ContentCollection collection, VaultItem item, int step) {
+        changeContents(collection, () -> {
+            if (item instanceof Idea idea) {
+                moveItem(collection.getIdeas(), idea, step);
+            } else if (item instanceof Resource resource) {
+                moveItem(collection.getResources(), resource, step);
+            }
+            return List.of(); // A new order is not worth a line in the history.
+        });
+    }
+
+    /**
+     * Changes what is in a collection and saves it. If saving fails, the old contents are put back.
+     *
+     * @param edit makes the change and describes it for the history
+     */
+    private void changeContents(ContentCollection collection, Supplier<List<String>> edit) {
         requireEditor();
-        if (item instanceof Idea idea) {
-            moveItem(collection.getIdeas(), idea, step);
-        } else if (item instanceof Resource resource) {
-            moveItem(collection.getResources(), resource, step);
-        }
-        inTransaction(() -> app.getLabelDao().saveCollectionItems(collection));
+        List<Idea> ideas = List.copyOf(collection.getIdeas());
+        List<Resource> resources = List.copyOf(collection.getResources());
+        LocalDateTime updated = collection.getUpdatedAt();
+        inTransaction(() -> {
+            List<String> changes = edit.get();
+            if (!ideas.equals(collection.getIdeas()) || !resources.equals(collection.getResources())) {
+                app.getLabelDao().saveCollectionItems(collection);
+            }
+            if (!changes.isEmpty()) {
+                collection.touch();
+                app.getLabelDao().update(collection);
+                log(collection, "updated", String.join("\n", changes));
+            }
+        }, () -> {
+            collection.getIdeas().clear();
+            collection.getIdeas().addAll(ideas);
+            collection.getResources().clear();
+            collection.getResources().addAll(resources);
+            collection.setUpdatedAt(updated);
+        });
         model().fireChanged();
     }
 

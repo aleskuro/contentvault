@@ -24,7 +24,7 @@ import com.contentvault.model.ResourceType;
 import com.contentvault.model.Tag;
 import com.contentvault.model.Topic;
 
-public class OrganizationControllerTest extends VaultTest {
+public class OrganizationControllerTest extends VaultTestBase {
 
     private <T extends Label> T add(T label, String name) {
         label.setName(name);

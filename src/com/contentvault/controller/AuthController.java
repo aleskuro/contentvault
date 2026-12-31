@@ -106,9 +106,13 @@ public class AuthController extends Controller {
         Validator validator = new Validator();
         String cleanName = validator.required(name, "name", "Name", 80);
         validator.throwIfInvalid();
-        app.getUser().setName(cleanName);
-        app.getUser().touch();
-        app.getUserDao().update(app.getUser());
+        User user = app.getUser();
+        String before = user.getName();
+        inTransaction(() -> {
+            user.setName(cleanName);
+            user.touch();
+            app.getUserDao().update(user);
+        }, () -> user.setName(before));
         model().fireChanged();
     }
 
@@ -118,8 +122,13 @@ public class AuthController extends Controller {
         validator.password(next, "newPassword");
         validator.check(next.equals(repeated), "repeatPassword", "The two passwords do not match");
         validator.throwIfInvalid();
-        app.getUser().setPasswordHash(Passwords.hash(next));
-        app.getUser().touch();
-        app.getUserDao().update(app.getUser());
+        User user = app.getUser();
+        String before = user.getPasswordHash();
+        String hash = Passwords.hash(next);
+        inTransaction(() -> {
+            user.setPasswordHash(hash);
+            user.touch();
+            app.getUserDao().update(user);
+        }, () -> user.setPasswordHash(before));
     }
 }

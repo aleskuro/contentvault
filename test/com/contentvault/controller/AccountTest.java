@@ -18,7 +18,7 @@ import com.contentvault.util.AccessDeniedException;
 import com.contentvault.util.ValidationException;
 
 /** Accounts, workspaces, roles and keeping workspaces apart. */
-public class AccountTest extends VaultTest {
+public class AccountTest extends VaultTestBase {
 
     @Test
     public void registerSignOutAndSignIn() {

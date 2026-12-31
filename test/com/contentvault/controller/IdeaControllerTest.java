@@ -29,7 +29,7 @@ import com.contentvault.model.Tag;
 import com.contentvault.model.Topic;
 import com.contentvault.util.AccessDeniedException;
 
-public class IdeaControllerTest extends VaultTest {
+public class IdeaControllerTest extends VaultTestBase {
 
     private List<String> column(IdeaStatus status) {
         return model().getColumn(status).stream().map(Idea::getTitle).toList();

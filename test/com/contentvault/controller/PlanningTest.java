@@ -33,7 +33,7 @@ import com.contentvault.model.SavedView;
 import com.contentvault.model.Tag;
 
 /** Filters, search, dashboard, calendar and export. */
-public class PlanningTest extends VaultTest {
+public class PlanningTest extends VaultTestBase {
 
     private static final LocalDate TODAY = LocalDate.now();
 

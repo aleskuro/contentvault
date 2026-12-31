@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import com.contentvault.model.Attachment;
 import com.contentvault.model.Idea;
 import com.contentvault.model.ResearchRecord;
+import com.contentvault.model.VaultItem;
 import com.contentvault.util.Validator;
 
 /** Manages the research vault: sources, findings and their files. */
@@ -54,6 +55,7 @@ public class ResearchController extends Controller {
 
     /** Attaches a file that was already copied into the data folder. */
     public void attach(ResearchRecord record, Attachment file) throws IOException {
+        VaultItem before = record.snapshot();
         try {
             requireEditor();
             inTransaction(() -> {
@@ -61,7 +63,7 @@ public class ResearchController extends Controller {
                 record.touch();
                 save(record);
                 log(record, "updated", "Added file " + file.getFileName());
-            });
+            }, () -> record.restoreFrom(before));
         } catch (RuntimeException problem) {
             app.getFiles().delete(file);
             throw problem;
@@ -78,9 +80,12 @@ public class ResearchController extends Controller {
         String clean = validator.required(name, "name", "File name", 200);
         validator.check(!clean.matches(".*[<>:\"/\\\\|?*].*"), "name", "A file name cannot contain < > : \" / \\ | ? *");
         validator.throwIfInvalid();
-        file.setFileName(clean.toLowerCase().endsWith(file.getExtension()) ? clean : clean + file.getExtension());
-        file.touch();
-        app.getLibraryDao().renameAttachment(file);
+        String before = file.getFileName();
+        inTransaction(() -> {
+            file.setFileName(clean.toLowerCase().endsWith(file.getExtension()) ? clean : clean + file.getExtension());
+            file.touch();
+            app.getLibraryDao().renameAttachment(file);
+        }, () -> file.setFileName(before));
         model().fireChanged();
     }
 

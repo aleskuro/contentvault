@@ -21,7 +21,7 @@ import com.contentvault.model.Workspace;
 import com.contentvault.util.ValidationException;
 
 /** Opens a real database in a temporary folder for every test. */
-public abstract class VaultTest {
+public abstract class VaultTestBase {
 
     @Rule
     public final TemporaryFolder folder = new TemporaryFolder();
@@ -43,7 +43,7 @@ public abstract class VaultTest {
         return app.getModel();
     }
 
-    /** Skips the slow password hash. AuthControllerTest covers real sign-ins. */
+    /** Skips the slow password hash. AccountTest covers real sign-ins. */
     protected User addUser(String name, String email) {
         User user = new User();
         user.setName(name);

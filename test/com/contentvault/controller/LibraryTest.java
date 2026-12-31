@@ -23,7 +23,7 @@ import com.contentvault.model.Tag;
 import com.contentvault.model.VaultItem;
 
 /** Content library, research vault, archive and trash. */
-public class LibraryTest extends VaultTest {
+public class LibraryTest extends VaultTestBase {
 
     private Resource hook(String title) {
         Resource draft = new Resource();

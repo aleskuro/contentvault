@@ -85,10 +85,17 @@ public class IdeaController extends Controller {
 
     /** Saves one inbox idea per title. The first title ends up on top. */
     public List<Idea> capture(List<String> titles) {
+        return capture(titles, idea -> { });
+    }
+
+    /** @param details fills in what all of these ideas have in common */
+    public List<Idea> capture(List<String> titles, Consumer<Idea> details) {
         List<Idea> drafts = new ArrayList<>();
         for (String title : titles) {
             if (!title.isBlank()) {
-                drafts.add(new Idea(title.trim()));
+                Idea draft = new Idea(title.trim());
+                details.accept(draft);
+                drafts.add(draft);
             }
         }
         if (drafts.isEmpty()) {
@@ -169,7 +176,7 @@ public class IdeaController extends Controller {
      */
     public void move(Idea idea, IdeaStatus status, Idea above) {
         requireEditor();
-        if (above == idea) {
+        if (above == idea || isAlreadyBelow(above, status, idea)) {
             return;
         }
         double position = positionBelow(above, status, idea);
@@ -195,9 +202,15 @@ public class IdeaController extends Controller {
         });
     }
 
+    private boolean isAlreadyBelow(Idea above, IdeaStatus status, Idea idea) {
+        List<Idea> column = model().getColumn(status);
+        int place = column.indexOf(idea);
+        return place >= 0 && above == (place == 0 ? null : column.get(place - 1));
+    }
+
     private void setPosition(Idea idea, double position) {
+        app.getIdeaDao().updatePosition(idea, position);
         idea.setPosition(position);
-        app.getIdeaDao().updatePosition(idea);
         model().fireChanged();
     }
 
@@ -219,10 +232,12 @@ public class IdeaController extends Controller {
         // Many moves to the same spot used up the space. Number the column again from 0.
         inTransaction(() -> {
             for (int i = 0; i < column.size(); i++) {
-                column.get(i).setPosition(i);
-                app.getIdeaDao().updatePosition(column.get(i));
+                app.getIdeaDao().updatePosition(column.get(i), i);
             }
         });
+        for (int i = 0; i < column.size(); i++) {
+            column.get(i).setPosition(i);
+        }
         return index + 0.5;
     }
 
@@ -287,8 +302,10 @@ public class IdeaController extends Controller {
     /** Puts an idea in exactly these collections. */
     public void setCollections(Idea idea, List<ContentCollection> chosen) {
         requireEditor();
+        List<ContentCollection> collections = model().getCollections();
+        List<List<Idea>> before = collections.stream().map(collection -> List.copyOf(collection.getIdeas())).toList();
         inTransaction(() -> {
-            for (ContentCollection collection : model().getCollections()) {
+            for (ContentCollection collection : collections) {
                 boolean inside = collection.getIdeas().contains(idea);
                 if (inside == chosen.contains(collection)) {
                     continue;
@@ -300,6 +317,11 @@ public class IdeaController extends Controller {
                 }
                 app.getLabelDao().saveCollectionItems(collection);
                 log(idea, "updated", (inside ? "Removed from" : "Added to") + " collection \"" + collection.getName() + "\"");
+            }
+        }, () -> {
+            for (int i = 0; i < collections.size(); i++) {
+                collections.get(i).getIdeas().clear();
+                collections.get(i).getIdeas().addAll(before.get(i));
             }
         });
         model().fireChanged();
@@ -343,13 +365,11 @@ public class IdeaController extends Controller {
         requireEditor();
         String current = idea.getDraftText(draft.getField());
         boolean alreadySaved = getDrafts(idea).stream().anyMatch(other -> other.getField() == draft.getField() && other.getBody().equals(current));
-        inTransaction(() -> {
-            if (!current.isBlank() && !alreadySaved) {
-                saveDraft(idea, draft.getField(), "Before restoring");
-            }
-            change(List.of(idea), i -> i.setDraftText(draft.getField(), draft.getBody()), null,
-                    "Restored a version of the " + draft.getField().getLabel().toLowerCase());
-        });
+        if (!current.isBlank() && !alreadySaved) {
+            saveDraft(idea, draft.getField(), "Before restoring");
+        }
+        change(List.of(idea), i -> i.setDraftText(draft.getField(), draft.getBody()), null,
+                "Restored a version of the " + draft.getField().getLabel().toLowerCase());
     }
 
     public void deleteDraft(ContentDraft draft) {
@@ -396,14 +416,24 @@ public class IdeaController extends Controller {
                     "A template named \"" + cleanName + "\" already exists");
         }
         validator.throwIfInvalid();
-        template.setName(cleanName);
-        template.setDescription(description.trim());
-        template.touch();
-        if (template.getId() == 0) {
-            app.getIdeaDao().insertTemplate(template, workspaceId());
+        boolean isNew = template.getId() == 0;
+        String oldName = template.getName();
+        String oldDescription = template.getDescription();
+        inTransaction(() -> {
+            template.setName(cleanName);
+            template.setDescription(description.trim());
+            template.touch();
+            if (isNew) {
+                app.getIdeaDao().insertTemplate(template, workspaceId());
+            } else {
+                app.getIdeaDao().updateTemplate(template);
+            }
+        }, () -> {
+            template.setName(oldName);
+            template.setDescription(oldDescription);
+        });
+        if (isNew) {
             model().getTemplates().add(template);
-        } else {
-            app.getIdeaDao().updateTemplate(template);
         }
         model().getTemplates().sort(Comparator.comparing(IdeaTemplate::getName, String.CASE_INSENSITIVE_ORDER));
         model().fireChanged();

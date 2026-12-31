@@ -48,6 +48,19 @@ abstract class Controller {
         app.getDatabase().inTransaction(work);
     }
 
+    /**
+     * Changes objects in memory and saves them as one step. If any part fails,
+     * the objects are put back, so people never see a change that is not saved.
+     */
+    protected void inTransaction(Runnable work, Runnable putBack) {
+        try {
+            inTransaction(work);
+        } catch (RuntimeException problem) {
+            putBack.run();
+            throw problem;
+        }
+    }
+
     // Permissions
 
     protected void requireEditor() {
@@ -84,7 +97,7 @@ abstract class Controller {
         log.setDetails(details);
         log.setActorName(app.getUser().getName());
         app.getPlanningDao().insert(log, workspaceId(), userId());
-        model().addActivity(log);
+        app.getDatabase().afterCommit(() -> model().addActivity(log));
     }
 
     /** While someone types, autosave runs often. This keeps it to one entry instead of dozens. */
@@ -95,9 +108,12 @@ abstract class Controller {
                 && latest.getDetails().equals(details) && latest.getActorName().equals(app.getUser().getName())
                 && latest.getUpdatedAt().isAfter(LocalDateTime.now().minusMinutes(MERGE_MINUTES));
         if (sameEdit) {
-            latest.setEntityTitle(title);
-            latest.touch();
-            app.getPlanningDao().updateActivityTime(latest);
+            LocalDateTime now = LocalDateTime.now();
+            app.getPlanningDao().continueActivity(latest, title, now);
+            app.getDatabase().afterCommit(() -> {
+                latest.setEntityTitle(title);
+                latest.setUpdatedAt(now);
+            });
         }
         return sameEdit;
     }
