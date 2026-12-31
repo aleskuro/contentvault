@@ -1,9 +1,0 @@
-{
-  "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "lib": ["ES2022"],
-    "types": ["node"],
-    "tsBuildInfoFile": "./node_modules/.cache/tsc/server.tsbuildinfo"
-  },
-  "include": ["server", "shared", "scripts/**/*.ts", "tests", "vite.config.ts", "vitest.config.ts", "playwright.config.ts", "drizzle.config.ts"]
-}

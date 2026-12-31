@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ANT build for Content Vault. Opens directly in NetBeans.
+
+    ant jar     compile and package dist/ContentVault.jar
+    ant run     compile and start the application
+    ant test    compile and run the JUnit tests
+    ant clean   remove build output
+
+  The standard targets come from nbproject/build-impl.xml, which NetBeans
+  generates. Only the packaging step below is specific to this project.
+-->
+<project name="ContentVault" default="default" basedir=".">
+    <description>Builds, tests, and runs the project ContentVault.</description>
+    <import file="nbproject/build-impl.xml"/>
+
+    <!-- Copies the libraries next to the JAR and lists them in its manifest,
+         so "java -jar dist/ContentVault.jar" works on any computer. -->
+    <target name="-post-jar">
+        <copy todir="${dist.dir}/lib">
+            <fileset dir="lib" includes="*.jar" excludes="junit-*.jar,hamcrest-*.jar"/>
+        </copy>
+        <manifestclasspath property="jar.classpath" jarfile="${dist.jar}">
+            <classpath>
+                <fileset dir="${dist.dir}/lib" includes="*.jar"/>
+            </classpath>
+        </manifestclasspath>
+        <jar destfile="${dist.jar}" update="true">
+            <manifest>
+                <attribute name="Class-Path" value="${jar.classpath}"/>
+            </manifest>
+        </jar>
+    </target>
+</project>

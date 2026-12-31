@@ -1,8 +1,6 @@
-node_modules/
-dist/
-data/
-.env
+/build/
+/dist/
+/nbproject/private/
+/data/
+*.class
 *.log
-test-results/
-playwright-report/
-.vite/
